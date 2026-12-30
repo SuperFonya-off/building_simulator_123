@@ -1,0 +1,1801 @@
+﻿<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Симулятор стройки</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1117;color:#fff;font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+#lobby{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(10,20,15,.35),rgba(5,10,8,.8));z-index:30;padding:16px}
+.card{background:rgba(20,26,22,.93);border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:26px 28px;width:min(430px,100%);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.card.wide{width:min(880px,100%)}
+h1{margin:0 0 4px;font-size:30px;letter-spacing:.5px}
+h2{margin:0 0 12px;font-size:22px}
+.sub{margin:0 0 18px;color:#a8c3a0;font-size:14px}
+#lobby label{display:block;font-size:13px;color:#c9d8c4;margin:0 0 12px}
+input[type=text],#inName,#inRoom,select{width:100%;margin-top:5px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#0f1512;color:#fff;font-size:15px;outline:none}
+select{cursor:pointer}
+button{cursor:pointer;border:0;border-radius:10px;padding:11px 16px;font-size:15px;font-weight:600;background:#2f5f3a;color:#fff;width:100%;transition:.15s}
+button:hover{filter:brightness(1.15)}
+button:disabled{opacity:.55;cursor:default}
+button.primary{background:#3c7d4a}
+button.small{width:auto;padding:7px 12px;font-size:13px;font-weight:500;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.16)}
+.msg{margin-top:12px;font-size:13px;color:#9fd3a6;min-height:18px}
+.mini{font-size:12px;color:#93a596;line-height:1.55;margin-top:12px}
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10}
+#stats{position:absolute;top:12px;left:12px;background:rgba(8,12,10,.62);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:8px 12px;font:12px/1.55 ui-monospace,Consolas,monospace;min-width:200px}
+#stats div{display:flex;justify-content:space-between;gap:14px}
+#stats span{color:#9fb3a0}
+#stats b{color:#e9ffe9}
+#topbtns{position:absolute;top:12px;right:12px;display:flex;gap:8px;pointer-events:auto}
+#crosshair{position:absolute;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);opacity:.85}
+#crosshair i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
+#crosshair i:first-child{left:8px;top:0;width:2px;height:18px}
+#crosshair i:last-child{left:0;top:8px;width:18px;height:2px}
+#bottom{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(680px,96vw);display:flex;flex-direction:column;align-items:center;gap:8px}
+#hint{background:rgba(8,12,10,.66);border:1px solid rgba(255,255,255,.1);padding:6px 14px;border-radius:999px;font-size:14px;text-align:center;min-height:30px;display:flex;align-items:center}
+#hint:empty{display:none}
+#progress{width:min(420px,80vw);background:rgba(8,12,10,.72);border-radius:10px;padding:7px 10px;font-size:13px;text-align:center;border:1px solid rgba(255,255,255,.1)}
+#progress .pbar,#spPanel .bar{height:8px;background:rgba(255,255,255,.14);border-radius:5px;overflow:hidden;margin-top:5px}
+#progress .pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#5fbf6f,#e6d26a);border-radius:5px}
+#hotbar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.slot{background:rgba(8,12,10,.68);border:1px solid rgba(255,255,255,.13);border-radius:10px;padding:5px 9px 6px;min-width:80px;text-align:center;font-size:12px;line-height:1.25}
+.slot .k{display:block;font-size:10px;color:#9fb3a0}
+.slot .n{font-weight:600}
+.slot.on{background:#2f5f3a;border-color:#8fe09a;box-shadow:0 0 0 2px rgba(143,224,154,.25)}
+#side{position:absolute;left:12px;bottom:14px;display:flex;flex-direction:column;gap:8px;width:236px}
+.panel{background:rgba(8,12,10,.62);border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:8px 10px;font-size:12px}
+.ptitle{font-weight:700;margin-bottom:4px;color:#d9efd9}
+.ptext{color:#b9c9ba;line-height:1.45}
+#spPanel .bar i{display:block;height:100%;width:0;background:#e6c26a;border-radius:5px;transition:width .15s}
+#toasts{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:min(520px,90vw)}
+.toast{background:rgba(15,22,17,.9);border:1px solid rgba(255,255,255,.14);padding:7px 14px;border-radius:10px;font-size:13px;transition:opacity .4s,transform .4s;text-align:center}
+.toast.out{opacity:0;transform:translateY(-6px)}
+#camLabel{position:absolute;left:50%;top:62%;transform:translateX(-50%);background:rgba(0,0,0,.6);padding:5px 12px;border-radius:999px;font-size:13px}
+#menu,#help{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:rgba(4,8,6,.7);padding:16px}
+#help{pointer-events:none;background:rgba(4,8,6,.45)}
+.cols{display:flex;gap:22px;flex-wrap:wrap}
+.col{flex:1 1 300px;min-width:260px}
+h3{margin:6px 0 10px;font-size:15px;color:#d7efd7}
+#menu label{display:block;font-size:13px;color:#c9d8c4;margin:0 0 12px}
+#menu label .val{float:right;color:#a9ffb4;font-family:ui-monospace,monospace}
+#menu input[type=range]{width:100%;accent-color:#5fbf6f;margin-top:4px}
+#menu label.chk{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+#menu label.chk input{width:auto;margin-top:3px;accent-color:#5fbf6f}
+#menu select{width:100%}
+.help-card{background:rgba(15,20,17,.95);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:20px 24px;width:min(760px,100%);font-size:13px;line-height:1.65;max-height:88vh;overflow:auto}
+.help-card b{color:#b9efc0}
+.kbd{display:inline-block;background:#0f1512;border:1px solid rgba(255,255,255,.2);border-radius:5px;padding:0 5px;font:12px ui-monospace,monospace}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="lobby">
+  <div class="card">
+    <h1>Симулятор стройки</h1>
+    <p class="sub">руби дерево · пили · шлифуй · клей и прибивай</p>
+    <label>Ваше имя<input id="inName" type="text" maxlength="16" value="Строитель"></label>
+    <label>Комната (код)<input id="inRoom" type="text" maxlength="8" value="ЛЕС"></label>
+    <button id="btnJoin" disabled>Подключение…</button>
+    <div id="lobbyMsg" class="msg">Подключение к серверу…</div>
+    <div class="mini">WASD — ходьба · Shift — бег · Пробел — прыжок · E — взять/положить · 1–8 — инструменты · V — вид · H — помощь</div>
+  </div>
+</div>
+
+<div id="hud" class="hidden">
+  <div id="stats">
+    <div><span>FPS</span><b id="stFps">0</b></div>
+    <div><span>Пинг твой</span><b id="stPing">—</b></div>
+    <div><span>Пинг сервера</span><b id="stSPing">—</b></div>
+    <div><span>Игроков</span><b id="stPlayers">1</b></div>
+    <div><span>Тикрейт</span><b id="stTick">30 Гц</b></div>
+    <div><span>Комната</span><b id="stRoom">—</b></div>
+  </div>
+  <div id="topbtns">
+    <button class="small" id="btnHelp">Помощь (H)</button>
+    <button class="small" id="btnMenu">Меню (Esc)</button>
+  </div>
+  <div id="crosshair"><i></i><i></i></div>
+  <div id="camLabel" class="hidden"></div>
+  <div id="toasts"></div>
+  <div id="bottom">
+    <div id="progress" class="hidden"><div id="progLabel"></div><div class="pbar"><i id="progFill"></i></div></div>
+    <div id="hint"></div>
+    <div id="hotbar"></div>
+  </div>
+  <div id="side">
+    <div id="spPanel" class="panel hidden">
+      <div class="ptitle">Наждачка</div>
+      <div class="bar"><i id="spFill"></i></div>
+      <div id="spText" class="ptext"></div>
+    </div>
+    <div id="invPanel" class="panel">
+      <div class="ptitle">Инвентарь</div>
+      <div id="invText" class="ptext"></div>
+    </div>
+  </div>
+</div>
+
+<div id="menu" class="hidden">
+  <div class="card wide">
+    <h2>Меню и настройки</h2>
+    <div class="cols">
+      <div class="col">
+        <h3>Графика и производительность</h3>
+        <label>Качество<input type="range" id="setQuality" min="0" max="3" step="1" value="2"><span class="val" id="setQualityVal"></span></label>
+        <label>Разрешение рендера<input type="range" id="setScale" min="0.5" max="1.5" step="0.05" value="1"><span class="val" id="setScaleVal"></span></label>
+        <label>Дальность прорисовки<input type="range" id="setView" min="50" max="240" step="10" value="170"><span class="val" id="setViewVal"></span></label>
+        <label class="chk"><input type="checkbox" id="setShadows"> Тени</label>
+        <label class="chk"><input type="checkbox" id="setShaders"> Шейдеры и постобработка (bloom, виньетка, цветокор)</label>
+        <label class="chk"><input type="checkbox" id="setVSync"> Вертикальная синхронизация (V-Sync)</label>
+        <label>Ограничение FPS<select id="setFps">
+          <option value="0">Без ограничения</option>
+          <option value="30">30</option>
+          <option value="60">60</option>
+          <option value="90">90</option>
+          <option value="120">120</option>
+        </select></label>
+        <label>Чувствительность мыши<input type="range" id="setSens" min="0.3" max="2.5" step="0.05" value="1"><span class="val" id="setSensVal"></span></label>
+      </div>
+      <div class="col">
+        <h3>Управление</h3>
+        <p class="mini">WASD — движение · Shift — бег · Пробел — прыжок<br>Мышь — камера · V — вид (3-е / 1-е / 2-е лицо)<br>1–7 — инструменты · 8 — руки · ЛКМ — действие<br>ПКМ + мышь — вращать деталь в руках · E — взять/положить<br>H — помощь · Esc — это меню</p>
+        <button id="btnResume" class="primary">Продолжить</button>
+        <button id="btnLeave" style="margin-top:8px;background:#5a2f2f">Выйти в лобби</button>
+        <div id="menuMsg" class="msg"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="help" class="hidden">
+  <div class="help-card">
+    <h2>Как играть</h2>
+    <p><b>1.</b> Найдите в лесу дерево, возьмите топор (<span class="kbd">1</span>) и бейте по стволу ЛКМ — 6 ударов, на стволе появляются зарубки. Дерево падает и рассыпается на брёвна.</p>
+    <p><b>2.</b> Подойдите к бревну, нажмите <span class="kbd">E</span> — возьмите его и несите на верстак (большой пенёк в центре поляны). <span class="kbd">E</span> у верстака — положить бревно.</p>
+    <p><b>3.</b> Пила (<span class="kbd">2</span>): удерживайте ЛКМ на верстаке — отпилите кусок, затем ещё раз ЛКМ — снимите кору. Получится чистая древесина.</p>
+    <p><b>4.</b> Наждачка (<span class="kbd">3</span>): лист отрезается от рулона (рулон слева от верстака). Удерживайте ЛКМ на верстаке — шлифуйте. У наждачки есть прочность (100%). Когда она упадёт до 50% и ниже — возьмите корщётку (<span class="kbd">4</span>) и нажмите ЛКМ: она почистит лист до 80%, потом до 70%, 60%… 10% (8 чисток). После этого нужен новый лист с рулона.</p>
+    <p><b>5.</b> Заберите готовую деталь (<span class="kbd">E</span>). В руках: <b>ПКМ + мышь</b> — вращать деталь, <b>ЛКМ</b> — прижать/держать, <span class="kbd">E</span> — бросить.</p>
+    <p><b>6.</b> <b>Клей</b> (<span class="kbd">6</span>): наведитесь на лежащую деталь и удерживайте ЛКМ — появится капля клея. Клей сохнет 30 секунд: 10 с → 20%, 20 с → 50%, 30 с → 100%. Возьмите вторую деталь, наведитесь на каплю и удерживайте ЛКМ ~10 секунд — полоска «Приклеивание» заполнится, деталь приклеится. Если клей засох на 100% — соскребите его скребком (<span class="kbd">5</span>) и нанесите заново.</p>
+    <p><b>Или гвозди:</b> возьмите деталь, выберите молоток (<span class="kbd">7</span>), наведитесь на деталь/постройку и кликните ЛКМ 3 раза — деталь прибита. Гвозди и листы наждачки пополняются в чемоданчике с инструментами (справа от верстака, <span class="kbd">E</span>).</p>
+    <p><b>Виды:</b> <span class="kbd">V</span> переключает третье лицо → первое лицо → второе лицо (камера спереди, прицел от персонажа).</p>
+    <p class="mini">Закрыть подсказку — <span class="kbd">H</span>. Мультиплеер: все игроки в одной комнате видят друг друга, деревья, детали, клей и верстак.</p>
+  </div>
+</div>
+
+<script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+const $ = (id) => document.getElementById(id);
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const r2 = (v) => Math.round(v * 100) / 100;
+const nowS = () => performance.now() / 1000;
+function angLerp(a, b, t) { let d = ((b - a + Math.PI) % TAU + TAU) % TAU - Math.PI; return a + d * t; }
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+function fRx(v, a) { const c = Math.cos(a), s = Math.sin(a); return new THREE.Vector3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
+function fRy(v, a) { const c = Math.cos(a), s = Math.sin(a); return new THREE.Vector3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
+function fRz(v, a) { const c = Math.cos(a), s = Math.sin(a); return new THREE.Vector3(v.x * c - v.y * s, v.x * s + v.y * c, v.z); }
+function rotXYZ(v, rx, ry, rz) { return fRx(fRy(fRz(v.clone(), rz), ry), rx); }
+function driedPct(ms) {
+  if (ms <= 0) return 0;
+  if (ms < 10000) return ms / 10000 * 20;
+  if (ms < 20000) return 20 + (ms - 10000) / 10000 * 30;
+  if (ms < 30000) return 50 + (ms - 20000) / 10000 * 50;
+  return 100;
+}
+
+let srvOffset = 0;
+const dryPct = (at) => driedPct((Date.now() + srvOffset) - at);
+
+// ---------------- settings ----------------
+const QUALITY = [
+  { name: 'Низкое', scale: 0.7, view: 90, shadows: false, shaders: false, shadowSize: 512, bloom: 0.15 },
+  { name: 'Среднее', scale: 0.9, view: 130, shadows: true, shaders: false, shadowSize: 1024, bloom: 0.2 },
+  { name: 'Высокое', scale: 1, view: 170, shadows: true, shaders: true, shadowSize: 2048, bloom: 0.26 },
+  { name: 'Ультра', scale: 1.15, view: 230, shadows: true, shaders: true, shadowSize: 2048, bloom: 0.34 }
+];
+const DEF_SETTINGS = { quality: 2, scale: 1, view: 170, shadows: true, shaders: true, vsync: true, fps: 0, sens: 1 };
+let settings = Object.assign({}, DEF_SETTINGS);
+try { Object.assign(settings, JSON.parse(localStorage.getItem('bs_settings') || '{}')); } catch (e) { }
+function saveSettings() { try { localStorage.setItem('bs_settings', JSON.stringify(settings)); } catch (e) { } }
+
+// ---------------- renderer / scene ----------------
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.domElement.id = 'view';
+$('app').appendChild(renderer.domElement);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+const SKY_TOP = new THREE.Color(0x4f9be6), SKY_BOT = new THREE.Color(0xd2eaff);
+scene.background = SKY_BOT.clone();
+scene.fog = new THREE.Fog(0xcfe6ff, 60, 170);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.08, 260);
+
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(420, 24, 12),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: SKY_TOP }, bot: { value: SKY_BOT } },
+    vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 bot; varying vec3 vP; void main(){ float h = normalize(vP).y; float t = pow(max(h, 0.0), 0.55); gl_FragColor = vec4(mix(bot, top, t), 1.0); }'
+  })
+);
+sky.frustumCulled = false;
+scene.add(sky);
+
+const hemi = new THREE.HemisphereLight(0xcfe6ff, 0x4d6b35, 1.1);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff2d8, 2.4);
+sun.position.set(38, 58, 22);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -42; sun.shadow.camera.right = 42;
+sun.shadow.camera.top = 42; sun.shadow.camera.bottom = -42;
+sun.shadow.camera.near = 5; sun.shadow.camera.far = 170;
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.04;
+scene.add(sun);
+scene.add(sun.target);
+const SUN_OFF = new THREE.Vector3(38, 58, 22);
+
+function canvasTex(w, h, draw, rx = 1, ry = 1) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
+  return t;
+}
+
+const grassTex = canvasTex(256, 256, (g) => {
+  g.fillStyle = '#5f9a3c'; g.fillRect(0, 0, 256, 256);
+  const cols = ['#4f8a31', '#6fae47', '#578f36', '#7db856', '#487e2b'];
+  for (let i = 0; i < 2600; i++) {
+    const x = Math.random() * 256, y = Math.random() * 256, l = 3 + Math.random() * 7;
+    g.strokeStyle = cols[i % 5]; g.lineWidth = 1 + Math.random();
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 3, y - l); g.stroke();
+  }
+}, 48, 48);
+
+const dirtTex = canvasTex(128, 128, (g) => {
+  g.fillStyle = '#8b6a45'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 500; i++) {
+    g.fillStyle = ['#7a5b3a', '#9c7a52', '#6d5134', '#a5865e'][i % 4];
+    g.beginPath(); g.arc(Math.random() * 128, Math.random() * 128, 1 + Math.random() * 3, 0, 6.3); g.fill();
+  }
+}, 6, 6);
+
+const barkTex = canvasTex(128, 128, (g) => {
+  g.fillStyle = '#6b4a2b'; g.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 150; i++) {
+    const x = Math.random() * 128, y = Math.random() * 128, h = 14 + Math.random() * 34;
+    g.strokeStyle = Math.random() < 0.5 ? '#553a20' : '#7e5c39'; g.lineWidth = 1 + Math.random() * 2.6;
+    g.beginPath(); g.moveTo(x, y); g.lineTo(x + (Math.random() - 0.5) * 5, y + h); g.stroke();
+  }
+}, 2, 3);
+
+const M = {
+  bark: new THREE.MeshStandardMaterial({ map: barkTex, color: 0xffffff, roughness: 1 }),
+  barkPiece: new THREE.MeshStandardMaterial({ map: barkTex, color: 0xa98a66, roughness: 1 }),
+  logEnd: new THREE.MeshStandardMaterial({ color: 0xdcb684, roughness: 0.85 }),
+  wood: new THREE.MeshStandardMaterial({ color: 0xd9b27f, roughness: 0.85 }),
+  sanded: new THREE.MeshStandardMaterial({ color: 0xf2d7a8, roughness: 0.5 }),
+  cut: new THREE.MeshStandardMaterial({ color: 0xe8c48f, roughness: 0.9 }),
+  edge: new THREE.LineBasicMaterial({ color: 0x4a2f16, transparent: true, opacity: 0.35 }),
+  stumpBark: new THREE.MeshStandardMaterial({ color: 0x6f4e2e, roughness: 1 }),
+  stumpTop: new THREE.MeshStandardMaterial({ color: 0xd8b27c, roughness: 0.85 }),
+  trunk: new THREE.MeshStandardMaterial({ map: barkTex, color: 0xffffff, roughness: 1 }),
+  leaf: [0x3f8a3a, 0x4a9440, 0x357a33, 0x559e45].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 1, flatShading: true })),
+  metal: new THREE.MeshStandardMaterial({ color: 0x9aa3ab, roughness: 0.35, metalness: 0.85 }),
+  metalDark: new THREE.MeshStandardMaterial({ color: 0x4b5158, roughness: 0.45, metalness: 0.7 }),
+  toolWood: new THREE.MeshStandardMaterial({ color: 0x9a6a3a, roughness: 0.85 }),
+  red: new THREE.MeshStandardMaterial({ color: 0xb23a2e, roughness: 0.55, metalness: 0.15 }),
+  redDark: new THREE.MeshStandardMaterial({ color: 0x8d2c23, roughness: 0.55, metalness: 0.15 }),
+  white: new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.5 }),
+  orange: new THREE.MeshStandardMaterial({ color: 0xe07a2e, roughness: 0.6 }),
+  sandPaper: new THREE.MeshStandardMaterial({ color: 0xcfa463, roughness: 1 }),
+  sandPaperDark: new THREE.MeshStandardMaterial({ color: 0x3b2c1c, roughness: 1 }),
+  core: new THREE.MeshStandardMaterial({ color: 0x8a6a44, roughness: 0.9 })
+};
+
+// ---------------- ground ----------------
+const ground = new THREE.Mesh(
+  new THREE.CircleGeometry(150, 56),
+  new THREE.MeshStandardMaterial({ map: grassTex, roughness: 1 })
+);
+ground.rotation.x = -Math.PI / 2;
+ground.receiveShadow = true;
+scene.add(ground);
+
+const dirt = new THREE.Mesh(new THREE.CircleGeometry(7.5, 36), new THREE.MeshStandardMaterial({ map: dirtTex, roughness: 1 }));
+dirt.rotation.x = -Math.PI / 2;
+dirt.position.y = 0.015;
+dirt.receiveShadow = true;
+scene.add(dirt);
+
+// ---------------- world containers & props ----------------
+const world = new THREE.Group();
+scene.add(world);
+const props = new THREE.Group();
+scene.add(props);
+const aimList = [];
+
+const BENCH_POS = new THREE.Vector3(0, 0, 0);
+const SPAWN = new THREE.Vector3(0, 0, 5.5);
+
+// workbench (stump)
+const benchGroup = new THREE.Group();
+benchGroup.position.copy(BENCH_POS);
+benchGroup.userData = { type: 'bench' };
+const stump = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 1.04, 1.0, 20), [M.stumpBark, M.stumpTop, M.stumpTop]);
+stump.position.y = 0.5; stump.castShadow = stump.receiveShadow = true;
+benchGroup.add(stump);
+for (const sx of [-0.62, 0.62]) {
+  const chock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.72), M.toolWood);
+  chock.position.set(sx, 1.07, 0); chock.castShadow = true; benchGroup.add(chock);
+}
+const benchPieceGroup = new THREE.Group();
+benchGroup.add(benchPieceGroup);
+props.add(benchGroup);
+aimList.push(benchGroup);
+
+// toolbox
+const toolbox = new THREE.Group();
+toolbox.position.set(2.75, 0, 0.55);
+toolbox.rotation.y = -0.4;
+{
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 0.55), M.red);
+  body.position.y = 0.21; toolbox.add(body);
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(1.19, 0.09, 0.59), M.redDark);
+  lid.position.y = 0.46; toolbox.add(lid);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.028, 8, 16, Math.PI), M.metalDark);
+  handle.position.y = 0.5; toolbox.add(handle);
+  for (const sx of [-0.36, 0.36]) {
+    const latch = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.04), new THREE.MeshStandardMaterial({ color: 0xe0b23e, roughness: 0.4, metalness: 0.7 }));
+    latch.position.set(sx, 0.34, 0.29); toolbox.add(latch);
+  }
+  toolbox.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+}
+toolbox.userData = { type: 'toolbox' };
+props.add(toolbox);
+aimList.push(toolbox);
+
+// sandpaper roll
+const rollGroup = new THREE.Group();
+rollGroup.position.set(-2.75, 0, 0.55);
+let rollAim = null;
+{
+  const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.6, 0.5, 16), M.stumpBark);
+  stand.position.y = 0.25; stand.castShadow = stand.receiveShadow = true; rollGroup.add(stand);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.04, 16), M.stumpTop);
+  top.position.y = 0.52; rollGroup.add(top);
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.88, 18), M.sandPaper);
+  roll.position.y = 0.54 + 0.44; roll.castShadow = true; roll.receiveShadow = true; rollGroup.add(roll);
+  const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.035, 18), M.sandPaperDark);
+  ring.position.y = 1.43; rollGroup.add(ring);
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.92, 12), M.core);
+  core.position.y = 0.98; rollGroup.add(core);
+  const loose = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.52, 0.28), M.sandPaper);
+  loose.position.set(0.35, 0.92, 0.05); loose.rotation.z = 0.06; loose.castShadow = true; rollGroup.add(loose);
+  rollAim = roll;
+  roll.userData = { type: 'roll' };
+}
+props.add(rollGroup);
+aimList.push(rollAim);
+
+// ---------------- audio ----------------
+let AC = null;
+function ac() {
+  if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { } }
+  if (AC && AC.state === 'suspended') AC.resume().catch(() => { });
+  return AC;
+}
+function sfx(kind) {
+  const a = ac(); if (!a) return;
+  try {
+    const t = a.currentTime;
+    const o = a.createOscillator(), g = a.createGain();
+    const map = { chop: [180, 55, 0.22, 0.32, 'triangle'], thud: [120, 50, 0.2, 0.28, 'sine'], hammer: [900, 280, 0.1, 0.18, 'square'], ok: [660, 990, 0.12, 0.13, 'triangle'], err: [200, 120, 0.15, 0.13, 'sawtooth'], pick: [420, 640, 0.09, 0.12, 'triangle'], cut: [300, 520, 0.1, 0.12, 'triangle'], scrape: [230, 310, 0.16, 0.1, 'sawtooth'], squish: [190, 260, 0.14, 0.12, 'sine'], treefall: [95, 42, 0.7, 0.4, 'sine'] };
+    const m = map[kind] || map.ok;
+    o.type = m[4];
+    o.frequency.setValueAtTime(m[0], t);
+    o.frequency.exponentialRampToValueAtTime(m[1], t + m[2]);
+    g.gain.setValueAtTime(m[3], t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + m[2] + 0.03);
+    o.connect(g); g.connect(a.destination);
+    o.start(t); o.stop(t + m[2] + 0.05);
+  } catch (e) { }
+}
+
+function toast(text) {
+  const box = $('toasts');
+  const d = document.createElement('div');
+  d.className = 'toast'; d.textContent = text;
+  box.appendChild(d);
+  while (box.children.length > 4) box.removeChild(box.firstChild);
+  setTimeout(() => { d.classList.add('out'); setTimeout(() => d.remove(), 420); }, 2800);
+}
+
+// ---------------- post-processing & settings ----------------
+const GradeShader = {
+  uniforms: { tDiffuse: { value: null }, uVig: { value: 0.34 }, uSat: { value: 1.12 }, uCon: { value: 1.06 } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform float uVig; uniform float uSat; uniform float uCon; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); vec2 p = vUv - 0.5; c.rgb *= 1.0 - dot(p, p) * uVig * 1.9; float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722)); c.rgb = mix(vec3(l), c.rgb, uSat); c.rgb = (c.rgb - 0.5) * uCon + 0.5; gl_FragColor = vec4(max(c.rgb, 0.0), c.a); }'
+};
+let composer = null, bloomPass = null, gradePass = null;
+
+function syncSettingsUI() {
+  const q = QUALITY[settings.quality];
+  $('setQuality').value = settings.quality; $('setQualityVal').textContent = q.name;
+  $('setScale').value = settings.scale; $('setScaleVal').textContent = Math.round(settings.scale * 100) + '%';
+  $('setView').value = settings.view; $('setViewVal').textContent = settings.view + ' м';
+  $('setShadows').checked = !!settings.shadows;
+  $('setShaders').checked = !!settings.shaders;
+  $('setVSync').checked = !!settings.vsync;
+  $('setFps').value = String(settings.fps);
+  $('setFps').disabled = !!settings.vsync;
+  $('setSens').value = settings.sens; $('setSensVal').textContent = (+settings.sens).toFixed(2);
+}
+
+function applySettings(preset) {
+  const q = QUALITY[settings.quality] || QUALITY[2];
+  if (preset) { settings.scale = q.scale; settings.view = q.view; settings.shadows = q.shadows; settings.shaders = q.shaders; }
+  const w = innerWidth, h = innerHeight;
+  const pr = clamp((window.devicePixelRatio || 1) * settings.scale, 0.5, 2.5);
+  renderer.setPixelRatio(pr);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h; camera.far = 1000; camera.updateProjectionMatrix();
+  scene.fog.near = settings.view * 0.35; scene.fog.far = settings.view * 1.0;
+  renderer.shadowMap.enabled = !!settings.shadows;
+  sun.castShadow = !!settings.shadows;
+  if (sun.shadow.mapSize.x !== q.shadowSize) {
+    sun.shadow.mapSize.set(q.shadowSize, q.shadowSize);
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+  }
+  scene.traverse(o => { if (o.isMesh && o.material) { const ms = Array.isArray(o.material) ? o.material : [o.material]; for (const m of ms) if (m && m.isMeshStandardMaterial) m.needsUpdate = true; } });
+  if (!composer) {
+    composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), q.bloom, 0.55, 0.85);
+    composer.addPass(bloomPass);
+    gradePass = new ShaderPass(GradeShader);
+    composer.addPass(gradePass);
+    composer.addPass(new OutputPass());
+  }
+  composer.setPixelRatio(pr);
+  composer.setSize(w, h);
+  bloomPass.strength = q.bloom;
+  syncSettingsUI();
+  saveSettings();
+}
+
+// ---------------- own player state ----------------
+const me = {
+  id: '', name: 'Строитель', room: 'ЛЕС', ping: 0, srvPing: -1, playersN: 1, tick: 30,
+  pos: new THREE.Vector3(SPAWN.x, 0, SPAWN.z), vel: new THREE.Vector3(), vy: 0, onGround: true,
+  yaw: 0, pitch: -0.12, camMode: 0, look: new THREE.Vector3(0, 0, -1),
+  tool: 1, carry: null, carryRot: new THREE.Euler(0, 0, 0), pressT: 0,
+  sp: { active: false, hp: 0, repairs: 0, sheets: 12 },
+  nails: 16,
+  rig: null, seq: 0, oneShot: null, netAnim: 0, override: null,
+  pendingHit: null, swingCd: 0, hammerCd: 0, glueCd: 0, strike: { id: '', n: 0, t: 0 },
+  ry: Math.PI
+};
+let playing = false, paused = false, menuOpen = false, helpOpen = false;
+const bench = { stage: 0, by: '' };
+const names = new Map();
+const trees = new Map();
+const items = new Map();
+const remotes = new Map();
+
+// ---------------- trees ----------------
+const _qT = new THREE.Quaternion(), _qB = new THREE.Quaternion(), _axis = new THREE.Vector3(), _eul = new THREE.Euler();
+function applyTreeTilt(rec, ang) {
+  const a = rec.fallDir || 0;
+  _axis.set(Math.sin(a), 0, -Math.cos(a));
+  _qT.setFromAxisAngle(_axis, ang);
+  _qB.setFromEuler(_eul.set(0, rec.d.rot || 0, 0));
+  rec.grp.quaternion.copy(_qT).multiply(_qB);
+}
+function addCut(rec, c, quiet) {
+  const s = rec.d.s, trunkH = 7 * s;
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.52 * s, 0.27 * s, 0.34 * s), M.cut);
+  const r = 0.35 * s;
+  m.position.set(Math.cos(c.a) * r, c.y * trunkH, Math.sin(c.a) * r);
+  m.rotation.y = -c.a;
+  m.receiveShadow = true;
+  rec.grp.add(m);
+  rec.cuts.push(m);
+  if (!quiet) spawnChips(new THREE.Vector3(rec.d.x + Math.cos(c.a) * 0.44 * s, c.y * trunkH, rec.d.z + Math.sin(c.a) * 0.44 * s), 0xe2bd86, 7);
+}
+function addTree(t) {
+  if (trees.has(t.id)) return;
+  const s = t.s, trunkH = 7 * s;
+  const grp = new THREE.Group();
+  grp.position.set(t.x, 0, t.z);
+  grp.rotation.y = t.rot;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.36 * s, 0.48 * s, trunkH, 10), M.trunk);
+  trunk.position.y = trunkH / 2;
+  trunk.castShadow = true; trunk.receiveShadow = true;
+  trunk.userData = { type: 'tree', id: t.id };
+  grp.add(trunk);
+  const lm = M.leaf[hashStr(t.id) % M.leaf.length];
+  const crowns = [[2.35, 3.1, 0.6], [1.8, 2.6, 2.1], [1.2, 2.0, 3.5]].map(c => {
+    const m = new THREE.Mesh(new THREE.ConeGeometry(c[0] * s, c[1] * s, 7), lm);
+    m.position.y = trunkH + c[2] * s; m.castShadow = true; grp.add(m); return m;
+  });
+  world.add(grp);
+  aimList.push(trunk);
+  const rec = { d: t, grp, trunk, cuts: [], falling: false, fallStart: 0, fallDir: t.fallDir || 0 };
+  trees.set(t.id, rec);
+  if (Array.isArray(t.cuts)) for (const c of t.cuts) addCut(rec, c, true);
+  if (t.fallen) applyTreeTilt(rec, 1.5);
+}
+function updateTrees() {
+  const now = nowS();
+  for (const rec of trees.values()) {
+    if (!rec.falling) continue;
+    const p = clamp((now - rec.fallStart) / 1.25, 0, 1);
+    applyTreeTilt(rec, p * p * 1.5);
+    if (p >= 1) rec.falling = false;
+  }
+}
+
+// ---------------- items & glue ----------------
+const spotGeo = new THREE.SphereGeometry(0.085, 10, 8);
+function buildItemMesh(kind, bark, sanded) {
+  const g = new THREE.Group();
+  if (kind === 'log') {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.25, 12, 1), [M.bark, M.logEnd, M.logEnd]);
+    m.rotation.z = Math.PI / 2;
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+  } else {
+    const mat = bark ? M.barkPiece : (sanded ? M.sanded : M.wood);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.42, 0.42), mat);
+    m.castShadow = true; m.receiveShadow = true;
+    g.add(m);
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry), M.edge));
+  }
+  return g;
+}
+function makeSpotMesh(rec, s) {
+  const mat = new THREE.MeshStandardMaterial({ color: 0xf2efe2, roughness: 0.2, transparent: true, opacity: 0.92 });
+  const m = new THREE.Mesh(spotGeo, mat);
+  m.position.set(s.x, s.y, s.z);
+  m.scale.set(1.05, 0.62, 1.05);
+  m.userData = { type: 'glue', itemId: rec.d.id, spotId: s.id };
+  rec.grp.add(m);
+  rec.spots.set(s.id, m);
+}
+function addItem(d) {
+  if (items.has(d.id)) return;
+  const grp = buildItemMesh(d.kind, !!d.bark, !!d.sanded);
+  grp.position.set(d.x, d.y, d.z);
+  grp.rotation.set(d.rx || 0, d.ry || 0, d.rz || 0);
+  grp.userData = { type: 'item', id: d.id };
+  world.add(grp);
+  aimList.push(grp);
+  const rec = { d, grp, spots: new Map() };
+  items.set(d.id, rec);
+  if (Array.isArray(d.glue)) for (const s of d.glue) makeSpotMesh(rec, s);
+}
+function removeItem(id) {
+  const rec = items.get(id); if (!rec) return;
+  world.remove(rec.grp);
+  const i = aimList.indexOf(rec.grp); if (i >= 0) aimList.splice(i, 1);
+  for (const m of rec.spots.values()) m.material.dispose();
+  items.delete(id);
+}
+function clearWorldObjects() {
+  for (const id of [...items.keys()]) removeItem(id);
+  for (const [id, rec] of [...trees.entries()]) {
+    world.remove(rec.grp);
+    const i = aimList.indexOf(rec.trunk); if (i >= 0) aimList.splice(i, 1);
+    trees.delete(id);
+  }
+}
+const _col = new THREE.Color(), _colDried = new THREE.Color(0xb08c55);
+function updateSpotVisuals() {
+  for (const rec of items.values()) {
+    if (!rec.spots.size) continue;
+    for (const s of rec.d.glue) {
+      const m = rec.spots.get(s.id); if (!m) continue;
+      const mat = m.material;
+      if (s.used) {
+        mat.color.setHex(0x9c8151); mat.roughness = 1; mat.opacity = 0.95;
+        m.scale.set(1.0, 0.5, 1.0);
+      } else {
+        const dr = dryPct(s.at) / 100;
+        mat.color.setHex(0xf2efe2).lerp(_colDried, dr);
+        mat.roughness = 0.2 + dr * 0.75;
+        mat.opacity = 0.92 - dr * 0.1;
+        const sc = 1 + dr * 0.12;
+        m.scale.set(sc, 0.62 - dr * 0.15, sc);
+      }
+    }
+  }
+}
+function spotWorld(rec, s) {
+  const d = rec.d;
+  return rotXYZ(new THREE.Vector3(s.x, s.y, s.z), d.rx || 0, d.ry || 0, d.rz || 0).add(new THREE.Vector3(d.x, d.y, d.z));
+}
+function spotNormal(rec, s) {
+  const d = rec.d;
+  return rotXYZ(new THREE.Vector3(s.x, s.y, s.z).normalize(), d.rx || 0, d.ry || 0, d.rz || 0);
+}
+
+// ---------------- bench piece ----------------
+function rebuildBenchPiece() {
+  while (benchPieceGroup.children.length) benchPieceGroup.remove(benchPieceGroup.children[0]);
+  const st = bench.stage;
+  if (st === 1) {
+    const g = buildItemMesh('log', true, false);
+    g.position.set(0, 1.43, 0);
+    benchPieceGroup.add(g);
+  } else if (st >= 2) {
+    const g = buildItemMesh('piece', st === 2, st >= 4);
+    g.position.set(0, 1.22, 0);
+    benchPieceGroup.add(g);
+    const off = buildItemMesh('log', true, false);
+    off.scale.set(0.32, 1, 0.92);
+    off.position.set(1.15, 1.36, 0);
+    benchPieceGroup.add(off);
+  }
+}
+
+// ---------------- R15 avatar ----------------
+const FACE_TEX = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#1c1c1c';
+  g.beginPath(); g.ellipse(42, 52, 9, 13, 0, 0, TAU); g.fill();
+  g.beginPath(); g.ellipse(86, 52, 9, 13, 0, 0, TAU); g.fill();
+  g.strokeStyle = '#1c1c1c'; g.lineWidth = 7; g.lineCap = 'round';
+  g.beginPath(); g.arc(64, 74, 24, 0.15 * Math.PI, 0.85 * Math.PI); g.stroke();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const FACE_MAT = new THREE.MeshBasicMaterial({ map: FACE_TEX, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, toneMapped: false });
+const SKINS = [0xf1c27d, 0xe0ac69, 0xc68642, 0xffdbac, 0xd9a066];
+const SHIRTS = [0x3b6fd4, 0xd44a3b, 0x3fae5a, 0xe0a72e, 0x8a4fd4, 0x2fa9c9, 0xe06a9a, 0x6b7280, 0xef7f2f];
+const PANTS = [0x2f3b52, 0x3d3d3d, 0x4b3a2a, 0x1f4d5c, 0x5a2f2f, 0x334155];
+
+function buildR15(seed) {
+  const rnd = mulberry32((seed >>> 0) || 1);
+  const skin = new THREE.MeshStandardMaterial({ color: SKINS[(rnd() * SKINS.length) | 0], roughness: 0.75 });
+  const shirt = new THREE.MeshStandardMaterial({ color: SHIRTS[(rnd() * SHIRTS.length) | 0], roughness: 0.8 });
+  const pants = new THREE.MeshStandardMaterial({ color: PANTS[(rnd() * PANTS.length) | 0], roughness: 0.85 });
+  const shoes = new THREE.MeshStandardMaterial({ color: 0x2a2a2e, roughness: 0.7 });
+  const G = new THREE.Group();
+  const seg = (w, h, d, mat, parent, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
+  const rig = { group: G, phase: 0, L: {}, R: {}, tools: {}, toolCur: -2, baseY: 0 };
+  for (const side of [-1, 1]) {
+    const S = side < 0 ? rig.L : rig.R;
+    const hip = new THREE.Group(); hip.position.set(0.25 * side, 1.0, 0); G.add(hip);
+    seg(0.46, 0.44, 0.48, pants, hip, 0, -0.22, 0);
+    const knee = new THREE.Group(); knee.position.set(0, -0.44, 0); hip.add(knee);
+    seg(0.4, 0.42, 0.44, pants, knee, 0, -0.21, 0);
+    const ankle = new THREE.Group(); ankle.position.set(0, -0.42, 0); knee.add(ankle);
+    seg(0.42, 0.16, 0.56, shoes, ankle, 0, -0.08, 0.06);
+    S.hip = hip; S.knee = knee; S.ankle = ankle;
+  }
+  const torso = new THREE.Group(); torso.position.set(0, 1.0, 0); G.add(torso);
+  seg(0.92, 0.28, 0.5, shirt, torso, 0, 0.14, 0);
+  const chest = new THREE.Group(); chest.position.set(0, 0.28, 0); torso.add(chest);
+  seg(1.0, 0.42, 0.54, shirt, chest, 0, 0.21, 0);
+  const head = new THREE.Group(); head.position.set(0, 0.46, 0); chest.add(head);
+  seg(0.44, 0.42, 0.42, skin, head, 0, 0.21, 0);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 0.35), FACE_MAT);
+  face.position.set(0, 0.21, 0.212); head.add(face);
+  for (const side of [-1, 1]) {
+    const S = side < 0 ? rig.L : rig.R;
+    const sh = new THREE.Group(); sh.position.set(0.67 * side, 0.36, 0); chest.add(sh);
+    seg(0.32, 0.42, 0.36, shirt, sh, 0, -0.21, 0);
+    const el = new THREE.Group(); el.position.set(0, -0.42, 0); sh.add(el);
+    seg(0.29, 0.4, 0.33, shirt, el, 0, -0.2, 0);
+    const wr = new THREE.Group(); wr.position.set(0, -0.4, 0); el.add(wr);
+    seg(0.27, 0.34, 0.3, skin, wr, 0, -0.17, 0);
+    S.sh = sh; S.el = el; S.wr = wr;
+  }
+  rig.torso = torso; rig.chest = chest; rig.head = head;
+  return rig;
+}
+
+function makeToolMesh(tool) {
+  const T = new THREE.Group();
+  const add = (mesh, x, y, z) => { mesh.position.set(x || 0, y || 0, z || 0); mesh.castShadow = true; T.add(mesh); return mesh; };
+  const cyl = (r1, r2, h, mat) => new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 10), mat);
+  const bx = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  if (tool === 1) {
+    add(cyl(0.032, 0.042, 0.82, M.toolWood), 0, 0.41, 0);
+    add(bx(0.07, 0.2, 0.2, M.metal), 0, 0.78, 0.06);
+    add(bx(0.03, 0.3, 0.16, M.metalDark), 0, 0.78, 0.2);
+  } else if (tool === 2) {
+    add(bx(0.06, 0.18, 0.12, M.toolWood), 0, 0.05, 0);
+    add(bx(0.022, 0.68, 0.15, M.metal), 0, 0.46, 0.02);
+  } else if (tool === 3) {
+    add(bx(0.24, 0.035, 0.18, M.sandPaper), 0, -0.02, 0.1);
+  } else if (tool === 4) {
+    add(bx(0.05, 0.26, 0.05, M.toolWood), 0, 0.11, 0);
+    add(bx(0.22, 0.08, 0.12, M.metalDark), 0, 0.27, 0);
+    add(bx(0.2, 0.05, 0.1, M.metal), 0, 0.33, 0);
+  } else if (tool === 5) {
+    add(bx(0.055, 0.22, 0.045, M.toolWood), 0, 0.08, 0);
+    add(bx(0.2, 0.07, 0.014, M.metal), 0, 0.22, 0);
+  } else if (tool === 6) {
+    add(cyl(0.06, 0.07, 0.22, M.white), 0, 0.1, 0);
+    add(cyl(0.02, 0.05, 0.1, M.orange), 0, 0.27, 0);
+  } else if (tool === 7) {
+    add(cyl(0.032, 0.042, 0.58, M.toolWood), 0, 0.27, 0);
+    add(bx(0.24, 0.11, 0.11, M.metalDark), 0, 0.58, 0);
+  }
+  return T;
+}
+function setRigTool(rig, tool) {
+  if (rig.toolCur === tool) return;
+  rig.toolCur = tool;
+  for (const k in rig.tools) rig.tools[k].visible = false;
+  if (tool > 0 && rig.R.wr) {
+    if (!rig.tools[tool]) {
+      const t = makeToolMesh(tool);
+      t.position.set(0, -0.3, 0.03);
+      rig.R.wr.add(t);
+      rig.tools[tool] = t;
+    }
+    rig.tools[tool].visible = true;
+  }
+}
+
+function makeNameSprite(name) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96;
+  const g = c.getContext('2d');
+  g.font = 'bold 46px system-ui, Segoe UI, Arial';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = 'rgba(0,0,0,0.5)';
+  if (g.roundRect) { g.beginPath(); g.roundRect(8, 14, 496, 68, 20); g.fill(); } else g.fillRect(8, 14, 496, 68);
+  g.fillStyle = '#fff'; g.fillText(name, 256, 50, 470);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }));
+  sp.scale.set(2.3, 0.43, 1); sp.position.y = 2.5;
+  return sp;
+}
+
+function poseRig(rig, st, dt) {
+  const L = rig.L, R = rig.R, t = nowS();
+  const joints = [L.hip, L.knee, L.ankle, R.hip, R.knee, R.ankle, L.sh, L.el, L.wr, R.sh, R.el, R.wr, rig.torso, rig.chest, rig.head];
+  for (const j of joints) j.rotation.set(0, 0, 0);
+  rig.torso.position.y = 1.0;
+  const by = rig.baseY || 0;
+  const speed = st.speed || 0;
+  const moving = !!st.grounded && speed > 0.35;
+  rig.phase += speed * dt * 2.0;
+  const ph = rig.phase;
+  const km = Math.min(1, speed / 4.8);
+  if (moving) {
+    const A = 0.62 * km;
+    L.hip.rotation.x = -Math.sin(ph) * A;
+    R.hip.rotation.x = Math.sin(ph) * A;
+    L.knee.rotation.x = Math.max(0, Math.sin(ph - 0.5)) * 0.95 * km + 0.05;
+    R.knee.rotation.x = Math.max(0, Math.sin(ph - 0.5 + Math.PI)) * 0.95 * km + 0.05;
+    L.sh.rotation.x = Math.sin(ph) * 0.5 * km;
+    R.sh.rotation.x = -Math.sin(ph) * 0.5 * km;
+    L.el.rotation.x = -0.35 * km; R.el.rotation.x = -0.35 * km;
+    L.ankle.rotation.x = Math.max(0, -Math.sin(ph)) * 0.25 * km;
+    R.ankle.rotation.x = Math.max(0, Math.sin(ph)) * 0.25 * km;
+    rig.torso.rotation.x = -0.07 * km;
+    rig.head.rotation.x = 0.03 * km;
+    rig.group.position.y = by + Math.abs(Math.sin(ph)) * 0.05 * km;
+  } else {
+    L.sh.rotation.x = Math.sin(t * 1.3) * 0.035; R.sh.rotation.x = -Math.sin(t * 1.3) * 0.035;
+    L.sh.rotation.z = -0.06; R.sh.rotation.z = 0.06;
+    rig.chest.rotation.x = Math.sin(t * 1.3) * 0.015;
+    rig.group.position.y = by;
+  }
+  if (st.air) {
+    L.hip.rotation.x = -0.45; R.hip.rotation.x = 0.3;
+    L.knee.rotation.x = 0.7; R.knee.rotation.x = 0.45;
+    L.sh.rotation.set(-0.7, 0, -0.35); R.sh.rotation.set(-0.7, 0, 0.35);
+    L.el.rotation.x = -0.5; R.el.rotation.x = -0.5;
+    rig.group.position.y = by;
+  }
+  if (st.carry) {
+    L.sh.rotation.set(-1.12, 0, 0.22); R.sh.rotation.set(-1.12, 0, -0.22);
+    L.el.rotation.x = -0.3; R.el.rotation.x = -0.3;
+    L.wr.rotation.x = 0; R.wr.rotation.x = 0;
+  }
+  const act = (st.anim | 0);
+  const ot = st.oneShotT;
+  if ((act === 4 || act === 7) && ot !== null && ot !== undefined && ot >= 0) {
+    const dur = act === 4 ? 0.5 : 0.34;
+    if (ot < dur) {
+      const p = ot / dur; let th;
+      if (act === 4) {
+        if (p < 0.32) th = lerp(0, 2.35, p / 0.32);
+        else if (p < 0.58) th = lerp(2.35, -1.3, (p - 0.32) / 0.26);
+        else th = lerp(-1.3, 0, (p - 0.58) / 0.42);
+        R.sh.rotation.x = th; R.sh.rotation.z = 0.14; R.el.rotation.x = p < 0.32 ? -0.55 : -0.15;
+        rig.chest.rotation.y = -0.28 * Math.sin(clamp(p, 0, 1) * Math.PI);
+        rig.chest.rotation.x = -0.14 * Math.sin(clamp(p, 0, 1) * Math.PI);
+        L.sh.rotation.set(-0.4, 0, 0.2); L.el.rotation.x = -0.55;
+      } else {
+        if (p < 0.4) th = lerp(0, 1.7, p / 0.4);
+        else if (p < 0.62) th = lerp(1.7, -1.05, (p - 0.4) / 0.22);
+        else th = lerp(-1.05, 0, (p - 0.62) / 0.38);
+        R.sh.rotation.x = th; R.sh.rotation.z = 0.12; R.el.rotation.x = -0.3;
+        rig.chest.rotation.x = -0.1 * Math.sin(p * Math.PI);
+      }
+    }
+  } else if (act === 5) {
+    const o = Math.sin(t * 9);
+    L.sh.rotation.set(-0.95 + o * 0.2, 0, 0.2); R.sh.rotation.set(-0.95 - o * 0.2, 0, -0.2);
+    L.el.rotation.x = -0.45; R.el.rotation.x = -0.45;
+    rig.chest.rotation.x = -0.18; rig.head.rotation.x = 0.1;
+  } else if (act === 6) {
+    const o = Math.sin(t * 10), o2 = Math.cos(t * 10);
+    R.sh.rotation.set(-0.85 + o * 0.12, 0, 0.18 + o2 * 0.12); R.el.rotation.x = -1.0 + o * 0.2;
+    L.sh.rotation.set(-0.7 + o * 0.08, 0, 0.25); L.el.rotation.x = -0.95;
+    rig.chest.rotation.x = -0.22; rig.head.rotation.x = 0.15;
+  } else if (act === 8) {
+    L.sh.rotation.set(-1.15, 0, 0.2); R.sh.rotation.set(-1.15, 0, -0.2);
+    L.el.rotation.x = -0.2; R.el.rotation.x = -0.2;
+    rig.chest.rotation.x = -0.12;
+  } else if (act === 9) {
+    const o = Math.sin(t * 7);
+    R.sh.rotation.set(-0.85 + o * 0.22, 0, -0.12); R.el.rotation.x = -0.85;
+    L.sh.rotation.set(-0.5, 0, 0.25); L.el.rotation.x = -0.8;
+    rig.chest.rotation.x = -0.16;
+  } else if (act === 10) {
+    const o = Math.sin(t * 16);
+    R.sh.rotation.set(-0.95, 0, -0.15 + o * 0.22); R.el.rotation.x = -0.95 + o * 0.15;
+    L.sh.rotation.set(-0.75, 0, 0.28); L.el.rotation.x = -0.9;
+    rig.chest.rotation.x = -0.12;
+  }
+}
+
+// ---------------- carried piece (own) ----------------
+let carryMesh = null, carryMeshKey = '';
+const carryPos = new THREE.Vector3();
+function rebuildCarryMesh() {
+  if (carryMesh) { scene.remove(carryMesh); carryMesh = null; }
+  carryMeshKey = '';
+  if (!me.carry) return;
+  const c = me.carry;
+  carryMeshKey = c.kind + '|' + (c.bark ? 1 : 0) + '|' + (c.sanded ? 1 : 0);
+  carryMesh = buildItemMesh(c.kind, c.bark, c.sanded);
+  scene.add(carryMesh);
+}
+function setCarry(c) {
+  me.carry = { kind: c.kind, bark: !!c.bark, sanded: !!c.sanded };
+  me.carryRot.set(0, 0, 0);
+  me.pressT = 0;
+  me.strike = { id: '', n: 0, t: 0 };
+  carryPos.set(me.pos.x, me.pos.y + 1.45, me.pos.z);
+  rebuildCarryMesh();
+}
+function clearCarry() {
+  me.carry = null; me.pressT = 0;
+  if (carryMesh) { scene.remove(carryMesh); carryMesh = null; }
+  carryMeshKey = '';
+}
+function carryPose() {
+  return { x: r2(carryPos.x), y: r2(Math.max(0.15, carryPos.y)), z: r2(carryPos.z), rx: r2(me.carryRot.x), ry: r2(me.carryRot.y), rz: r2(me.carryRot.z) };
+}
+
+// ---------------- chips ----------------
+const chips = [];
+const chipGeo = new THREE.BoxGeometry(0.08, 0.05, 0.035);
+const chipMats = new Map();
+function chipMat(color) { if (!chipMats.has(color)) chipMats.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.9 })); return chipMats.get(color); }
+function spawnChips(pos, color, n) {
+  for (let i = 0; i < n; i++) {
+    if (chips.length > 70) break;
+    const m = new THREE.Mesh(chipGeo, chipMat(color));
+    m.position.copy(pos);
+    m.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+    scene.add(m);
+    chips.push({ m, vx: (Math.random() - 0.5) * 3.4, vy: 1.6 + Math.random() * 2.6, vz: (Math.random() - 0.5) * 3.4, life: 0.7 });
+  }
+}
+function updateChips(dt) {
+  for (let i = chips.length - 1; i >= 0; i--) {
+    const c = chips[i];
+    c.vy -= 10 * dt;
+    c.m.position.x += c.vx * dt; c.m.position.y += c.vy * dt; c.m.position.z += c.vz * dt;
+    c.m.rotation.x += dt * 6; c.m.rotation.z += dt * 4;
+    if (c.m.position.y < 0.03) { c.m.position.y = 0.03; c.vy *= -0.3; c.vx *= 0.6; c.vz *= 0.6; }
+    c.life -= dt;
+    if (c.life <= 0) { scene.remove(c.m); chips.splice(i, 1); }
+  }
+}
+
+function resolveTarget(o) {
+  for (let i = 0; i < 6 && o; i++, o = o.parent) {
+    if (o.userData && o.userData.type) return o.userData;
+  }
+  return null;
+}
+function triggerOne(code, dur) { me.seq++; me.oneShot = { code, t0: nowS(), dur }; }
+function oneShotLeft() {
+  if (!me.oneShot) return null;
+  const el = nowS() - me.oneShot.t0;
+  if (el >= me.oneShot.dur) { me.oneShot = null; return null; }
+  return el;
+}
+
+// ---------------- networking ----------------
+let socket = null, bound = false, netTimer = null, pingTimer = null;
+
+function makeCarryMeshForCode(code) {
+  if (code === 1) return buildItemMesh('log', true, false);
+  if (code >= 2) return buildItemMesh('piece', code === 2, code === 4);
+  return null;
+}
+
+function addRemote(p) {
+  if (!p || !p.id || p.id === me.id || remotes.has(p.id)) return;
+  const rig = buildR15(hashStr(p.id + (p.name || '')));
+  rig.group.position.set(+p.x || 0, +p.y || 0, +p.z || 0);
+  rig.group.rotation.y = +p.ry || 0;
+  rig.group.add(makeNameSprite(p.name || 'Игрок'));
+  scene.add(rig.group);
+  const r = {
+    id: p.id, name: p.name || 'Игрок', rig,
+    cur: new THREE.Vector3(+p.x || 0, +p.y || 0, +p.z || 0),
+    tgt: new THREE.Vector3(+p.x || 0, +p.y || 0, +p.z || 0),
+    ry: +p.ry || 0, try_: +p.ry || 0, anim: p.anim || 0, seq: p.seq || 0,
+    tool: p.tool ?? 0, carry: p.carry || 0,
+    seqT: -99, speed: 0, spTarget: 0, lastSnapT: 0, carryMesh: null, carryKey: -1
+  };
+  remotes.set(p.id, r);
+}
+function removeRemote(id) {
+  const r = remotes.get(id); if (!r) return;
+  scene.remove(r.rig.group);
+  remotes.delete(id);
+}
+
+function onInit(m) {
+  me.id = m.id; me.room = m.room; srvOffset = m.now - Date.now();
+  for (const r of remotes.values()) scene.remove(r.rig.group);
+  remotes.clear();
+  if (me.rig) { scene.remove(me.rig.group); me.rig = null; }
+  if (me.carry) clearCarry();
+  clearWorldObjects();
+  for (const t of m.trees) addTree(t);
+  for (const it of m.items) addItem(it);
+  bench.stage = m.bench.stage; bench.by = m.bench.by || '';
+  rebuildBenchPiece();
+  names.clear(); names.set(me.id, me.name || 'Игрок');
+  me.pos.set(SPAWN.x, 0, SPAWN.z); me.vel.set(0, 0, 0); me.vy = 0; me.onGround = true;
+  me.yaw = 0; me.pitch = -0.12; me.ry = Math.PI; me.camMode = 0;
+  me.oneShot = null; me.pendingHit = null; me.override = null; me.actAnim = 0; me.pressT = 0;
+  me.rig = buildR15(hashStr((me.name || '') + me.id));
+  me.rig.baseY = 0; me.rig.toolCur = -2; me.rig.phase = 0;
+  scene.add(me.rig.group);
+  for (const p of (m.players || [])) { names.set(p.id, p.name || 'Игрок'); addRemote(p); }
+  playing = true;
+  $('lobby').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  $('stRoom').textContent = me.room;
+  $('btnJoin').disabled = false; $('btnJoin').textContent = 'Войти в игру';
+  updateHotbarUI();
+  if (menuOpen) {
+    $('menuMsg').textContent = 'Соединение восстановлено. Нажмите «Продолжить».';
+  } else {
+    ac();
+    lockPointer();
+    toast('Вы в комнате «' + me.room + '». Найдите дерево и рубите его топором (1)!');
+  }
+}
+
+function onSnap(m) {
+  if (!m || !Array.isArray(m.p)) return;
+  const tnow = nowS();
+  for (const e of m.p) {
+    const id = e[0];
+    if (id === me.id) continue;
+    let r = remotes.get(id);
+    if (!r) {
+      addRemote({ id, name: names.get(id) || 'Игрок', x: e[1], y: e[2], z: e[3], ry: e[4], anim: e[5], seq: e[6], tool: e[7], carry: e[8] });
+      r = remotes.get(id);
+      if (!r) continue;
+    }
+    const dts = Math.max(0.02, tnow - (r.lastSnapT || tnow));
+    r.spTarget = clamp(Math.hypot(e[1] - r.tgt.x, e[3] - r.tgt.z) / dts, 0, 8);
+    r.lastSnapT = tnow;
+    r.tgt.set(e[1], e[2], e[3]);
+    r.try_ = e[4];
+    if (e[6] !== r.seq) { r.seq = e[6]; r.seqT = tnow; }
+    r.anim = e[5]; r.tool = e[7]; r.carry = e[8];
+  }
+}
+
+function onTreeHit(m) {
+  const rec = trees.get(m.id); if (!rec) return;
+  rec.d.hp = m.hp;
+  const near = Math.hypot(rec.d.x - me.pos.x, rec.d.z - me.pos.z) < 28;
+  if (m.cut) addCut(rec, m.cut, !near);
+  if (near) sfx('chop');
+  if (m.fallen && !rec.d.fallen) {
+    rec.d.fallen = true;
+    rec.fallDir = m.fallDir ?? 0;
+    rec.falling = true; rec.fallStart = nowS();
+    if (near) sfx('treefall');
+    if (Array.isArray(m.logs)) for (const it of m.logs) addItem(it);
+    if (near) toast('Дерево упало! Подойдите к брёвнам и возьмите их (E)');
+  }
+}
+
+function bindSocket() {
+  if (bound) return; bound = true;
+  socket.on('init', onInit);
+  socket.on('pjoin', (p) => { if (p && p.id) { names.set(p.id, p.name || 'Игрок'); addRemote(p); } });
+  socket.on('pleave', (m) => { if (m && m.id) removeRemote(m.id); });
+  socket.on('snap', onSnap);
+  socket.on('stats', (s) => { me.srvPing = s.srvPing; me.playersN = s.players; me.tick = s.tick; });
+  socket.on('ping:srv', (cb) => { if (typeof cb === 'function') cb(); });
+  socket.on('tree:hit', onTreeHit);
+  socket.on('item:add', (it) => addItem(it));
+  socket.on('item:remove', (m) => removeItem(m.id));
+  socket.on('glue:add', (m) => {
+    const rec = items.get(m.itemId); if (!rec) return;
+    if (rec.d.glue.some(s => s.id === m.spot.id)) return;
+    rec.d.glue.push(m.spot); makeSpotMesh(rec, m.spot);
+  });
+  socket.on('glue:used', (m) => {
+    const rec = items.get(m.itemId); if (!rec) return;
+    const s = rec.d.glue.find(x => x.id === m.spotId); if (s) s.used = true;
+    rec.d.fixed = true;
+  });
+  socket.on('glue:scrape', (m) => {
+    const rec = items.get(m.itemId); if (!rec) return;
+    const i = rec.d.glue.findIndex(x => x.id === m.spotId); if (i >= 0) rec.d.glue.splice(i, 1);
+    const mesh = rec.spots.get(m.spotId);
+    if (mesh) { rec.grp.remove(mesh); mesh.material.dispose(); rec.spots.delete(m.spotId); }
+  });
+  socket.on('bench', (m) => { bench.stage = m.stage; bench.by = m.by || ''; rebuildBenchPiece(); });
+  socket.on('disconnect', () => {
+    if (playing) {
+      $('menuMsg').textContent = 'Связь с сервером потеряна… идёт переподключение';
+      if (!menuOpen) openMenu();
+    }
+  });
+  socket.on('connect', () => {
+    if (playing && me.name && me.room) socket.emit('join', { name: me.name, room: me.room });
+  });
+}
+
+function connect() {
+  if (socket) return;
+  if (typeof io !== 'function') {
+    $('lobbyMsg').textContent = 'Не загрузился socket.io с CDN — проверьте интернет и обновите страницу.';
+    return;
+  }
+  socket = io({ transports: ['websocket', 'polling'] });
+  socket.on('connect', () => {
+    if (!playing) {
+      $('lobbyMsg').textContent = 'Сервер на связи. Введите имя и код комнаты.';
+      $('btnJoin').disabled = false; $('btnJoin').textContent = 'Войти в игру';
+    }
+    bindSocket();
+    if (!pingTimer) {
+      pingTimer = setInterval(() => {
+        if (socket && socket.connected) {
+          const t0 = performance.now();
+          socket.emit('ping:me', 0, () => { me.ping = Math.round(performance.now() - t0); });
+        }
+      }, 1000);
+    }
+  });
+  socket.on('connect_error', () => {
+    if (!playing) {
+      $('lobbyMsg').textContent = 'Нет связи с сервером… Убедитесь, что server.js запущен (на Render или локально) и страница открыта по его адресу.';
+      $('btnJoin').disabled = true; $('btnJoin').textContent = 'Нет связи';
+    }
+  });
+}
+
+function startNetLoop() {
+  if (netTimer) return;
+  netTimer = setInterval(() => {
+    if (!socket || !socket.connected || !playing || !me.id) return;
+    const c = me.carry ? (me.carry.kind === 'log' ? 1 : (me.carry.bark ? 2 : (me.carry.sanded ? 4 : 3))) : 0;
+    socket.emit('st', [r2(me.pos.x), r2(me.pos.y), r2(me.pos.z), r2(me.ry), me.netAnim | 0, me.seq, me.tool | 0, c]);
+  }, 33);
+}
+
+function updateRemotes(dt) {
+  const k = 1 - Math.exp(-dt * 16);
+  const kk = 1 - Math.exp(-dt * 7);
+  const now = nowS();
+  for (const r of remotes.values()) {
+    r.cur.lerp(r.tgt, k);
+    r.ry = angLerp(r.ry, r.try_, k);
+    r.speed = lerp(r.speed, r.spTarget, kk);
+    r.rig.baseY = r.cur.y;
+    r.rig.group.position.set(r.cur.x, r.cur.y, r.cur.z);
+    r.rig.group.rotation.y = r.ry;
+    let anim = 0, ot = null;
+    if (r.anim === 4 || r.anim === 7) {
+      const dur = r.anim === 4 ? 0.5 : 0.34;
+      const el = now - r.seqT;
+      if (el >= 0 && el < dur) { anim = r.anim; ot = el; }
+    } else if (r.anim >= 5 && r.anim <= 10) {
+      anim = r.anim;
+    }
+    const carry = r.carry > 0;
+    poseRig(r.rig, { speed: r.speed, grounded: r.cur.y < 0.06, air: r.cur.y > 0.3, anim, oneShotT: ot, carry }, dt);
+    setRigTool(r.rig, ((!carry || r.tool === 7) ? (r.tool | 0) : 0));
+    if (r.carry !== r.carryKey) {
+      if (r.carryMesh) { r.rig.group.remove(r.carryMesh); r.carryMesh = null; }
+      r.carryMesh = makeCarryMeshForCode(r.carry);
+      if (r.carryMesh) {
+        r.carryMesh.position.set(0, 1.32, 0.5);
+        r.carryMesh.rotation.set(0.25, 0, 0);
+        r.rig.group.add(r.carryMesh);
+      }
+      r.carryKey = r.carry;
+    }
+  }
+}
+
+// ---------------- UI: hotbar / HUD ----------------
+const HOT = [[1, 1, 'Топор'], [2, 2, 'Пила'], [3, 3, 'Наждачка'], [4, 4, 'Корщётка'], [5, 5, 'Скребок'], [6, 6, 'Клей'], [7, 7, 'Молоток'], [8, 0, 'Руки']];
+function buildHotbar() {
+  const hb = $('hotbar'); hb.innerHTML = '';
+  for (const [key, tool, name] of HOT) {
+    const d = document.createElement('div');
+    d.className = 'slot'; d.dataset.tool = tool;
+    d.innerHTML = '<span class="k">' + key + '</span><span class="n">' + name + '</span>';
+    hb.appendChild(d);
+  }
+}
+function updateHotbarUI() {
+  for (const el of $('hotbar').children) el.classList.toggle('on', (+el.dataset.tool) === me.tool);
+}
+function cutSheet() {
+  const sp = me.sp;
+  if (sp.active && sp.hp > 0 && sp.repairs < 8) { toast('Наждачка ещё в работе (' + Math.round(sp.hp) + '%) — новый лист можно взять, когда она износится'); sfx('err'); return; }
+  if (sp.sheets <= 0) { toast('Рулон наждачки пуст — пополните листы в чемоданчике (E)'); sfx('err'); return; }
+  sp.sheets--; sp.active = true; sp.hp = 100; sp.repairs = 0;
+  toast('Отрезан лист наждачки (100%). В рулоне осталось: ' + sp.sheets);
+  sfx('cut');
+}
+function selectTool(id) {
+  if (id === 3) {
+    const sp = me.sp;
+    if (!sp.active || sp.hp <= 0 || sp.repairs >= 8) {
+      if (sp.sheets > 0) {
+        sp.sheets--; sp.active = true; sp.hp = 100; sp.repairs = 0;
+        toast('Вы взяли лист наждачки (100%). В рулоне осталось: ' + sp.sheets);
+      } else toast('Листы наждачки закончились — пополните в чемоданчике (E)');
+    }
+  }
+  me.tool = id;
+  updateHotbarUI();
+  sfx('pick');
+}
+function tryRepair() {
+  const sp = me.sp;
+  if (!sp.active || sp.hp <= 0) { toast('Нет наждачки для чистки'); sfx('err'); return; }
+  if (sp.hp > 50) { toast('Наждачка ещё не забилась (прочность ' + Math.round(sp.hp) + '%) — чистить можно при 50% и ниже'); sfx('err'); return; }
+  if (sp.repairs >= 8) { toast('Наждачка изношена окончательно (8 чисток) — отрежьте новый лист с рулона (E у рулона)'); sfx('err'); return; }
+  sp.repairs++;
+  sp.hp = 90 - 10 * sp.repairs;
+  me.override = { code: 10, until: nowS() + 0.6 };
+  toast('Корщётка почистила наждачку: ' + sp.hp + '% (чисток ' + sp.repairs + '/8)');
+  sfx('scrape');
+}
+function updateHud() {
+  $('stFps').textContent = fpsVal;
+  $('stPing').textContent = me.ping ? me.ping + ' мс' : '—';
+  $('stSPing').textContent = me.srvPing >= 0 ? me.srvPing + ' мс' : '—';
+  $('stPlayers').textContent = Math.max(1, me.playersN | 0);
+  $('stTick').textContent = (me.tick | 0) + ' Гц';
+  const sp = me.sp;
+  $('spPanel').classList.toggle('hidden', !sp.active);
+  if (sp.active) {
+    $('spFill').style.width = clamp(sp.hp, 0, 100) + '%';
+    $('spFill').style.background = sp.hp > 50 ? '#e6c26a' : (sp.hp > 20 ? '#e08a3c' : '#d44a3b');
+    let t = 'Прочность: ' + Math.round(sp.hp) + '%';
+    if (sp.repairs < 8) t += ' · чистка корщёткой (4) до ' + (80 - 10 * sp.repairs) + '% · чисток ' + sp.repairs + '/8';
+    else t += ' · изношена, нужен новый лист';
+    t += ' · в рулоне: ' + sp.sheets;
+    $('spText').textContent = t;
+  }
+  let inv = 'Гвозди: ' + me.nails + '\nКлей: бутылка (6)\n';
+  inv += 'В руках: ' + (me.carry ? (me.carry.kind === 'log' ? 'бревно' : (me.carry.bark ? 'брусок с корой' : (me.carry.sanded ? 'шлифованная древесина' : 'чистая древесина'))) : 'пусто');
+  $('invText').textContent = inv;
+  for (const el of $('hotbar').children) {
+    if (+el.dataset.tool === 3) el.querySelector('.n').textContent = sp.active ? ('Наждачка ' + Math.round(sp.hp) + '%') : 'Наждачка';
+  }
+}
+
+// ---------------- hints / progress ----------------
+const raycaster = new THREE.Raycaster();
+const _rayO = new THREE.Vector3(), _vF = new THREE.Vector3(), _vR = new THREE.Vector3(), _vD = new THREE.Vector3();
+let currentHint = '', currentProg = null;
+function setHint(h) {
+  if (h === currentHint) return;
+  currentHint = h; $('hint').textContent = h;
+}
+function setProg(p) {
+  const el = $('progress');
+  if (!p) {
+    if (currentProg) { currentProg = null; el.classList.add('hidden'); }
+    return;
+  }
+  if (!currentProg || currentProg.label !== p.label) {
+    $('progLabel').textContent = p.label;
+    el.classList.remove('hidden');
+  }
+  $('progFill').style.width = Math.round(clamp(p.frac, 0, 1) * 100) + '%';
+  currentProg = p;
+}
+const act = { key: '', t: 0, dur: 1 };
+function holdAct(key, dur, dt) {
+  if (act.key !== key) { act.key = key; act.t = 0; act.dur = dur; }
+  act.t += dt;
+  if (act.t >= dur) { act.key = ''; act.t = 0; return true; }
+  return false;
+}
+function actProg(label) { return act.key ? { label, frac: clamp(act.t / act.dur, 0, 1) } : null; }
+
+// ---------------- input ----------------
+const keys = {};
+const mouse = { down: false, rdown: false, dx: 0, dy: 0, lp: false, rp: false };
+let ePressed = false;
+let showCamT = 0;
+let menuOpenedAt = 0;
+const CAM_NAMES = ['Вид: от третьего лица', 'Вид: от первого лица', 'Вид: второе лицо (камера спереди)'];
+
+function locked() { return document.pointerLockElement === renderer.domElement; }
+function lockPointer() { try { const p = renderer.domElement.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
+function openMenu() {
+  menuOpen = true; paused = true; menuOpenedAt = nowS();
+  $('menu').classList.remove('hidden');
+  syncSettingsUI();
+}
+function closeMenu() {
+  menuOpen = false; paused = false;
+  $('menu').classList.add('hidden');
+  lockPointer();
+}
+
+addEventListener('keydown', (e) => {
+  const tag = e.target && e.target.tagName;
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') { if (e.code === 'Escape') e.target.blur(); return; }
+  if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
+  if (e.repeat) return;
+  keys[e.code] = true;
+  if (!playing) return;
+  if (e.code === 'KeyH') {
+    helpOpen = !helpOpen;
+    $('help').classList.toggle('hidden', !helpOpen);
+    return;
+  }
+  if (e.code === 'Escape') {
+    if (helpOpen) { helpOpen = false; $('help').classList.add('hidden'); }
+    if (!menuOpen) openMenu();
+    else if (nowS() - menuOpenedAt > 0.3) closeMenu();
+    return;
+  }
+  if (menuOpen) return;
+  if (e.code.startsWith('Digit')) {
+    const n = +e.code.slice(5);
+    const map = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 5, 6: 6, 7: 7, 8: 0 };
+    if (n >= 1 && n <= 8) selectTool(map[n]);
+  }
+  if (e.code === 'KeyV') {
+    me.camMode = (me.camMode + 1) % 3;
+    $('camLabel').textContent = CAM_NAMES[me.camMode];
+    $('camLabel').classList.remove('hidden');
+    showCamT = nowS() + 1.8;
+  }
+  if (e.code === 'KeyE') ePressed = true;
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; mouse.rdown = false; });
+
+renderer.domElement.addEventListener('mousedown', (e) => {
+  ac();
+  if (!playing || menuOpen) return;
+  if (!locked()) { lockPointer(); return; }
+  if (e.button === 0) { mouse.down = true; mouse.lp = true; }
+  if (e.button === 2) { mouse.rdown = true; mouse.rp = true; }
+});
+addEventListener('mouseup', (e) => {
+  if (e.button === 0) { mouse.down = false; mouse.lp = false; }
+  if (e.button === 2) mouse.rdown = false;
+});
+addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('mousemove', (e) => {
+  if (locked() && !menuOpen) { mouse.dx += e.movementX || 0; mouse.dy += e.movementY || 0; }
+});
+document.addEventListener('pointerlockchange', () => {
+  if (!locked()) {
+    mouse.down = false; mouse.rdown = false;
+    if (playing && !menuOpen) openMenu();
+  }
+});
+
+function uiBound() {
+  $('setQuality').addEventListener('input', (e) => { settings.quality = +e.target.value | 0; applySettings(true); });
+  $('setScale').addEventListener('input', (e) => { settings.scale = +e.target.value; applySettings(false); });
+  $('setView').addEventListener('input', (e) => { settings.view = +e.target.value; applySettings(false); });
+  $('setShadows').addEventListener('change', (e) => { settings.shadows = e.target.checked; applySettings(false); });
+  $('setShaders').addEventListener('change', (e) => { settings.shaders = e.target.checked; applySettings(false); });
+  $('setVSync').addEventListener('change', (e) => { settings.vsync = e.target.checked; applySettings(false); });
+  $('setFps').addEventListener('change', (e) => { settings.fps = +e.target.value | 0; applySettings(false); });
+  $('setSens').addEventListener('input', (e) => { settings.sens = +e.target.value; applySettings(false); });
+  $('btnResume').addEventListener('click', () => { if (playing) closeMenu(); });
+  $('btnLeave').addEventListener('click', () => location.reload());
+  $('btnMenu').addEventListener('click', () => {
+    if (!playing || menuOpen) return;
+    if (document.exitPointerLock) document.exitPointerLock();
+    openMenu();
+  });
+  $('btnHelp').addEventListener('click', () => {
+    helpOpen = !helpOpen;
+    $('help').classList.toggle('hidden', !helpOpen);
+    if (playing && !menuOpen) { lockPointer(); }
+  });
+  $('help').addEventListener('click', () => { helpOpen = false; $('help').classList.add('hidden'); });
+  addEventListener('resize', () => applySettings(false));
+  $('btnJoin').addEventListener('click', () => {
+    if (!socket || !socket.connected) { $('lobbyMsg').textContent = 'Нет связи с сервером — подождите…'; return; }
+    ac();
+    me.name = (($('inName').value || 'Строитель').trim().slice(0, 16)) || 'Строитель';
+    const room = (($('inRoom').value || 'ЛЕС').trim().toUpperCase().slice(0, 8)) || 'ЛЕС';
+    lockPointer();
+    $('btnJoin').disabled = true; $('btnJoin').textContent = 'Вход…';
+    $('lobbyMsg').textContent = 'Входим в комнату «' + room + '»…';
+    socket.timeout(6000).emit('join', { name: me.name, room }, (err, res) => {
+      if (err || !res || !res.ok) {
+        $('btnJoin').disabled = false; $('btnJoin').textContent = 'Войти в игру';
+        $('lobbyMsg').textContent = 'Не удалось войти — попробуйте ещё раз';
+      }
+    });
+  });
+}
+
+// ---------------- movement & camera ----------------
+function collideCircle(cx, cz, r) {
+  const dx = me.pos.x - cx, dz = me.pos.z - cz;
+  const d = Math.hypot(dx, dz), min = r + 0.32;
+  if (d < min && d > 0.0001) { const k = min / d; me.pos.x = cx + dx * k; me.pos.z = cz + dz * k; }
+}
+function updatePlayer(dt) {
+  const sy = Math.sin(me.yaw), cy = Math.cos(me.yaw);
+  _vF.set(-sy, 0, -cy); _vR.set(cy, 0, -sy);
+  let mz = 0, mx = 0;
+  if (keys.KeyW || keys.ArrowUp) mz += 1;
+  if (keys.KeyS || keys.ArrowDown) mz -= 1;
+  if (keys.KeyD || keys.ArrowRight) mx += 1;
+  if (keys.KeyA || keys.ArrowLeft) mx -= 1;
+  const busy = me.actAnim > 0;
+  let sp = (keys.ShiftLeft || keys.ShiftRight) ? 6.2 : 3.6;
+  if (me.carry) sp *= 0.82;
+  if (busy) sp = 0;
+  _vD.set(0, 0, 0).addScaledVector(_vF, mz).addScaledVector(_vR, mx);
+  if (_vD.lengthSq() > 0) _vD.normalize();
+  const k = 1 - Math.exp(-dt * 12);
+  me.vel.x = lerp(me.vel.x, _vD.x * sp, k);
+  me.vel.z = lerp(me.vel.z, _vD.z * sp, k);
+  if (keys.Space && me.onGround && !busy) { me.vy = 6.4; me.onGround = false; }
+  me.vy -= 17 * dt;
+  me.pos.x = clamp(me.pos.x + me.vel.x * dt, -98, 98);
+  me.pos.z = clamp(me.pos.z + me.vel.z * dt, -98, 98);
+  me.pos.y += me.vy * dt;
+  if (me.pos.y <= 0) { me.pos.y = 0; me.vy = 0; me.onGround = true; }
+  collideCircle(BENCH_POS.x, BENCH_POS.z, 1.12);
+  for (const rec of trees.values()) if (!rec.d.fallen) collideCircle(rec.d.x, rec.d.z, 0.5 * rec.d.s + 0.25);
+  const rr = Math.hypot(me.pos.x, me.pos.z);
+  if (rr > 96) { me.pos.x *= 96 / rr; me.pos.z *= 96 / rr; }
+  me.ry = me.yaw + Math.PI;
+  if (busy) { me.vel.x = 0; me.vel.z = 0; }
+}
+function applyMouse() {
+  const sens = settings.sens || 1;
+  const dx = mouse.dx, dy = mouse.dy; mouse.dx = 0; mouse.dy = 0;
+  if (!dx && !dy) return;
+  if (me.carry && mouse.rdown) {
+    me.carryRot.y -= dx * 0.008 * sens;
+    me.carryRot.x -= dy * 0.008 * sens;
+  } else {
+    me.yaw -= dx * 0.0022 * sens;
+    me.pitch -= dy * 0.0022 * sens;
+    const lim = me.camMode === 1 ? 1.45 : (me.camMode === 0 ? 0.9 : 0.6);
+    me.pitch = clamp(me.pitch, -lim, lim);
+    me.yaw = ((me.yaw + Math.PI) % TAU + TAU) % TAU - Math.PI;
+  }
+}
+function updateCamera() {
+  const look = me.look.set(-Math.sin(me.yaw) * Math.cos(me.pitch), Math.sin(me.pitch), -Math.cos(me.yaw) * Math.cos(me.pitch));
+  const px = me.pos.x, py = me.pos.y, pz = me.pos.z;
+  if (me.camMode === 0) {
+    const pivY = py + 1.55;
+    let cy = pivY - look.y * 5.2;
+    if (cy < 0.35) cy = 0.35;
+    camera.position.set(px - look.x * 5.2, cy, pz - look.z * 5.2);
+    camera.lookAt(px, pivY, pz);
+  } else if (me.camMode === 1) {
+    const cx = px + look.x * 0.12, cy = py + 1.82, cz = pz + look.z * 0.12;
+    camera.position.set(cx, cy, cz);
+    camera.lookAt(cx + look.x, cy + look.y, cz + look.z);
+  } else {
+    const pivY = py + 1.5;
+    let cy = pivY + look.y * 4.2;
+    if (cy < 0.35) cy = 0.35;
+    camera.position.set(px + look.x * 4.2, cy, pz + look.z * 4.2);
+    camera.lookAt(px, pivY, pz);
+  }
+  camera.updateMatrixWorld();
+  sun.position.set(px + SUN_OFF.x, SUN_OFF.y, pz + SUN_OFF.z);
+  sun.target.position.set(px, 0, pz);
+  sun.target.updateMatrixWorld();
+  sky.position.set(px, 0, pz);
+}
+
+// ---------------- interaction ----------------
+function updateInteraction(dt) {
+  const now = nowS();
+  const eE = ePressed;
+  if (!mouse.down) { act.key = ''; act.t = 0; }
+  let hint = '', actAnim = 0, prog = null, pressPos = null;
+
+  if (mouse.lp && me.tool === 4) tryRepair();
+
+  const nearBench = Math.hypot(me.pos.x - BENCH_POS.x, me.pos.z - BENCH_POS.z) < 3.2;
+  _rayO.set(me.pos.x, me.pos.y + 1.45, me.pos.z);
+  raycaster.set(_rayO, me.look);
+  raycaster.far = 4.2;
+  const hits = raycaster.intersectObjects(aimList, true);
+  let aim = null;
+  for (const h of hits) {
+    const t = resolveTarget(h.object);
+    if (!t) continue;
+    if (t.type === 'tree') { const tr = trees.get(t.id); if (!tr || tr.d.fallen) continue; }
+    if (t.type === 'item' && !items.has(t.id)) continue;
+    if (t.type === 'glue' && !items.has(t.itemId)) continue;
+    aim = { type: t.type, id: t.id, itemId: t.itemId, spotId: t.spotId, point: h.point, dist: h.distance };
+    break;
+  }
+  const aimPd = aim ? aim.dist : 99;
+  const benchStage = bench.stage;
+
+  if (me.carry) {
+    const c = me.carry;
+    if (c.kind === 'log') {
+      if (benchStage === 0 && nearBench) {
+        hint = 'E — положить бревно на верстак';
+        if (eE) {
+          socket.emit('bench:set', { stage: 1 });
+          clearCarry(); sfx('thud'); ePressed = false;
+          toast('Бревно на верстаке. Возьмите пилу (2) и удерживайте ЛКМ');
+        }
+      } else {
+        hint = benchStage !== 0 ? 'На верстаке уже есть заготовка — подождите или помогите с ней' : 'Несите бревно на верстак (пенёк в центре поляны) · ПКМ+мышь — вращать · E — бросить';
+      }
+    } else {
+      const nailRec = (aim && aim.type === 'item') ? items.get(aim.id) : null;
+      const glueRec = (aim && aim.type === 'glue') ? items.get(aim.itemId) : null;
+      if (me.tool === 7) {
+        if (nailRec) {
+          if (aimPd > 3.7) hint = 'Подойдите ближе к детали, которую прибиваете';
+          else if (carryPos.distanceTo(aim.point) > 1.35) hint = 'Поднесите деталь вплотную к месту прибивания';
+          else if (me.nails <= 0) hint = 'Гвозди закончились — пополните в чемоданчике (E)';
+          else {
+            hint = 'ЛКМ — забить гвоздь (' + me.strike.n + '/3) · гвоздей: ' + me.nails;
+            if (mouse.lp && now >= me.hammerCd) {
+              me.hammerCd = now + 0.38;
+              triggerOne(7, 0.34); sfx('hammer');
+              if (me.strike.id !== nailRec.d.id || now - me.strike.t > 8) me.strike = { id: nailRec.d.id, n: 0, t: now };
+              me.strike.n++; me.strike.t = now;
+              spawnChips(aim.point, 0x9a9a9a, 4);
+              if (me.strike.n >= 3) {
+                socket.emit('nail:stick', { itemId: nailRec.d.id, kind: c.kind, bark: c.bark, sanded: c.sanded, pose: carryPose() });
+                me.strike = { id: '', n: 0, t: 0 };
+                me.nails = Math.max(0, me.nails - 1);
+                clearCarry(); sfx('ok'); toast('Деталь прибита гвоздём!');
+              }
+            }
+          }
+        } else hint = 'Наведитесь на деталь/постройку и поднесите свою деталь вплотную (молоток 7)';
+      } else if (glueRec) {
+        const spot = glueRec.d.glue.find(s => s.id === aim.spotId);
+        if (spot) {
+          const dr = dryPct(spot.at);
+          if (spot.used) hint = 'Это место уже склеено';
+          else if (dr >= 100) hint = 'Клей полностью засох (100%) — соскребите скребком (5) и нанесите заново';
+          else if (aimPd > 3.8) hint = 'Подойдите ближе к капле клея';
+          else {
+            hint = 'Удерживайте ЛКМ — прижать деталь к клею (засох ' + Math.floor(dr) + '%, влажность ' + Math.max(0, 100 - Math.floor(dr)) + '%)';
+            if (mouse.down) {
+              const sw = spotWorld(glueRec, spot), sn = spotNormal(glueRec, spot);
+              pressPos = new THREE.Vector3(sw.x + sn.x * 0.27, sw.y + sn.y * 0.27, sw.z + sn.z * 0.27);
+              me.pressT += dt; actAnim = 8;
+              prog = { label: 'Приклеивание — не отпускайте ЛКМ', frac: clamp(me.pressT / 10, 0, 1) };
+              if (me.pressT >= 10) {
+                socket.emit('glue:stick', { itemId: glueRec.d.id, spotId: spot.id, kind: c.kind, bark: c.bark, sanded: c.sanded, pose: carryPose() });
+                me.pressT = 0; clearCarry(); sfx('ok'); toast('Деталь приклеена!');
+              }
+            } else me.pressT = 0;
+          }
+        }
+      } else {
+        if (nailRec) hint = 'Молоток (7) + ЛКМ — прибить · или наведитесь на каплю клея и держите ЛКМ';
+        else hint = 'ПКМ+мышь — вращать деталь · наведите на каплю клея (ЛКМ — прижать, 10 с) · молоток (7) — прибить · E — бросить';
+      }
+    }
+    if (ePressed && me.carry) {
+      socket.emit('item:drop', { kind: me.carry.kind, bark: me.carry.bark, sanded: me.carry.sanded, pose: carryPose() });
+      clearCarry(); sfx('thud'); toast('Деталь брошена');
+      ePressed = false;
+    }
+  } else if (aim && aim.type === 'bench' && aimPd <= 3.7 && benchStage > 0) {
+    if (benchStage === 1) {
+      if (me.tool === 2) {
+        hint = 'Удерживайте ЛКМ — отпилить кусок бревна';
+        if (mouse.down) {
+          if (holdAct('saw1', 4.5, dt)) { socket.emit('bench:set', { stage: 2 }); sfx('ok'); toast('Кусок отпилен. Теперь удерживайте ЛКМ — снять кору'); }
+          actAnim = 5; prog = actProg('Пиление бревна');
+        }
+      } else hint = 'Возьмите пилу (2), чтобы отпилить кусок';
+    } else if (benchStage === 2) {
+      if (me.tool === 2) {
+        hint = 'Удерживайте ЛКМ — снять кору пилой';
+        if (mouse.down) {
+          if (holdAct('saw2', 4.0, dt)) { socket.emit('bench:set', { stage: 3 }); sfx('ok'); toast('Кора снята — получилась чистая древесина. Возьмите наждачку (3)'); }
+          actAnim = 5; prog = actProg('Снятие коры');
+        }
+      } else hint = 'Возьмите пилу (2), чтобы снять кору';
+    } else if (benchStage === 3) {
+      const sp = me.sp;
+      if (me.tool === 3 && sp.active && sp.hp > 0) {
+        hint = 'Удерживайте ЛКМ — шлифовать наждачкой';
+        if (mouse.down) {
+          const done = holdAct('sand', 5.0, dt);
+          sp.hp -= dt * 2.4;
+          if (sp.hp <= 0) { sp.hp = 0; act.key = ''; toast('Наждачка стерлась — отрежьте новый лист'); sfx('err'); }
+          else if (done) { socket.emit('bench:set', { stage: 4 }); sfx('ok'); toast('Отшлифовано! Заберите деталь (E)'); }
+          actAnim = 6; prog = actProg('Шлифовка');
+        }
+      } else if (me.tool === 3) hint = 'Наждачка изношена — отрежьте новый лист (клавиша 3 или рулон)';
+      else hint = 'Возьмите наждачку (3), чтобы шлифовать';
+    } else if (benchStage === 4) {
+      hint = 'E — забрать готовую древесину';
+      if (eE) {
+        socket.emit('bench:set', { stage: 0 });
+        setCarry({ kind: 'piece', bark: false, sanded: true });
+        sfx('pick'); toast('Взяли отшлифованную деталь. ПКМ+мышь — вращать, ЛКМ — прижать');
+        ePressed = false;
+      }
+    }
+  } else if (aim && aim.type === 'bench' && aimPd <= 3.7 && benchStage === 0) {
+    hint = 'Верстак пуст — принесите бревно из леса (E у бревна)';
+  } else if (aim && aim.type === 'tree' && aimPd <= 3.7) {
+    const rec = trees.get(aim.id);
+    if (rec && !rec.d.fallen) {
+      if (me.tool === 1) {
+        hint = 'ЛКМ — рубить дерево (' + rec.d.hp + '/' + rec.d.maxHp + ')';
+        if (mouse.lp && now >= me.swingCd) {
+          me.swingCd = now + 0.62;
+          triggerOne(4, 0.5);
+          me.pendingHit = { id: aim.id, t: now + 0.24 };
+        }
+      } else hint = 'Возьмите топор (1), чтобы рубить дерево';
+    }
+  } else if (aim && aim.type === 'item' && aimPd <= 3.5) {
+    const rec = items.get(aim.id);
+    if (rec) {
+      const d = rec.d;
+      if (me.tool === 6) {
+        if (aimPd > 3.2) hint = 'Подойдите ближе, чтобы нанести клей';
+        else if (d.glue.length >= 6) hint = 'На этой детали уже максимум клея (6 капель)';
+        else {
+          hint = 'Удерживайте ЛКМ — нанести каплю клея';
+          if (mouse.down && now >= me.glueCd) {
+            if (holdAct('glue:' + d.id, 0.5, dt)) {
+              socket.emit('glue:add', { itemId: d.id, p: [r2(aim.point.x), r2(aim.point.y), r2(aim.point.z)] });
+              me.glueCd = now + 0.55; sfx('squish');
+            }
+            actAnim = 8; prog = actProg('Нанесение клея');
+          }
+        }
+      } else if (me.tool === 5) {
+        hint = 'Прицельтесь в засохшую каплю клея (засохла на 100%), чтобы соскрести';
+      } else if (me.tool === 7) {
+        hint = 'Возьмите деталь в руки (E), поднесите и забивайте гвоздь (ЛКМ)';
+      } else {
+        hint = d.fixed ? 'Деталь приклеена/прибита — не поднять' : (d.kind === 'log' ? 'E — взять бревно' : 'E — взять деталь в руки');
+      }
+      if (!d.fixed && eE) {
+        ePressed = false;
+        socket.emit('item:pickup', { id: d.id }, (res) => {
+          if (res && res.ok && res.item) {
+            setCarry(res.item); sfx('pick');
+            toast(res.item.kind === 'log' ? 'Взяли бревно' : (res.item.bark ? 'Взяли брусок с корой' : 'Взяли древесину'));
+          } else toast('Не удалось взять — деталь уже забрали');
+        });
+      }
+    }
+  } else if (aim && aim.type === 'glue' && aimPd <= 3.6) {
+    const rec = items.get(aim.itemId);
+    const spot = rec && rec.d.glue.find(s => s.id === aim.spotId);
+    if (spot) {
+      const dr = dryPct(spot.at);
+      if (spot.used) hint = 'Здесь уже склеено';
+      else if (me.tool === 5) {
+        if (dr >= 100) {
+          hint = 'Удерживайте ЛКМ — соскрести засохший клей';
+          if (mouse.down) {
+            if (holdAct('scrape:' + spot.id, 1.2, dt)) { socket.emit('glue:scrape', { itemId: aim.itemId, spotId: spot.id }); sfx('scrape'); toast('Засохший клей соскоблен'); }
+            actAnim = 9; prog = actProg('Соскабливание клея');
+          }
+        } else hint = 'Клей ещё не засох (' + Math.floor(dr) + '%) — скоблить можно при 100%';
+      } else if (me.tool === 6) hint = 'Капля уже нанесена: засохла на ' + Math.floor(dr) + '%';
+      else hint = 'Капля клея: засохла на ' + Math.floor(dr) + '%' + (dr >= 100 ? ' (засох — нужен скребок 5)' : '') + '. Возьмите деталь (E) и прижмите ЛКМ на 10 с';
+    }
+  } else if (aim && aim.type === 'roll' && aimPd <= 3.6) {
+    hint = 'E или ЛКМ — отрезать лист наждачки (в рулоне: ' + me.sp.sheets + ')';
+    if (eE || mouse.lp) { ePressed = false; cutSheet(); }
+  } else if (aim && aim.type === 'toolbox' && aimPd <= 3.6) {
+    hint = 'E — пополнить запасы: гвозди +12, листы наждачки +4';
+    if (eE) {
+      ePressed = false;
+      const n0 = me.nails, s0 = me.sp.sheets;
+      me.nails = Math.min(48, me.nails + 12);
+      me.sp.sheets = Math.min(24, me.sp.sheets + 4);
+      sfx('pick'); toast('Пополнено: гвозди +' + (me.nails - n0) + ', листы наждачки +' + (me.sp.sheets - s0));
+    }
+  }
+
+  setHint(hint);
+  setProg(prog);
+  me.actAnim = actAnim;
+  return pressPos;
+}
+
+// ---------------- visuals / own rig ----------------
+const _spotV = new THREE.Vector3();
+function updateCarry(dt, pressPos) {
+  if (!me.carry) return;
+  const key = me.carry.kind + '|' + (me.carry.bark ? 1 : 0) + '|' + (me.carry.sanded ? 1 : 0);
+  if (!carryMesh || carryMeshKey !== key) rebuildCarryMesh();
+  const eye = me.camMode === 1 ? 1.72 : 1.45;
+  const hx = me.pos.x + me.look.x * 1.5, hy = me.pos.y + eye + me.look.y * 1.5, hz = me.pos.z + me.look.z * 1.5;
+  const k = pressPos ? (1 - Math.exp(-dt * 16)) : (1 - Math.exp(-dt * 20));
+  const tx = pressPos ? pressPos.x : hx, ty = pressPos ? pressPos.y : hy, tz = pressPos ? pressPos.z : hz;
+  carryPos.x = lerp(carryPos.x, tx, k);
+  carryPos.y = lerp(carryPos.y, ty, k);
+  carryPos.z = lerp(carryPos.z, tz, k);
+  if (carryPos.y < 0.28) carryPos.y = 0.28;
+  carryMesh.position.copy(carryPos);
+  carryMesh.rotation.set(me.carryRot.x, me.carryRot.y, me.carryRot.z);
+}
+
+let spotVisT = 0;
+function updateVisuals(dt) {
+  if (me.pendingHit && nowS() >= me.pendingHit.t) {
+    if (socket && socket.connected) socket.emit('tree:hit', { id: me.pendingHit.id });
+    me.pendingHit = null;
+  }
+  updateTrees();
+  updateChips(dt);
+  spotVisT += dt;
+  if (spotVisT > 0.12) { spotVisT = 0; updateSpotVisuals(); }
+  if (me.override && nowS() > me.override.until) me.override = null;
+}
+
+function updateOwnRig(dt) {
+  const rig = me.rig; if (!rig) return;
+  const speed = Math.hypot(me.vel.x, me.vel.z);
+  const ot = oneShotLeft();
+  let anim = 0;
+  if (me.override) anim = me.override.code;
+  else if (ot !== null && me.oneShot) anim = me.oneShot.code;
+  else if (me.actAnim) anim = me.actAnim;
+  me.netAnim = anim;
+  rig.baseY = me.pos.y;
+  rig.group.position.set(me.pos.x, me.pos.y, me.pos.z);
+  rig.group.rotation.y = me.ry;
+  rig.group.visible = me.camMode !== 1;
+  poseRig(rig, { speed, grounded: me.onGround, air: !me.onGround, anim, oneShotT: ot, carry: !!me.carry }, dt);
+  setRigTool(rig, ((!me.carry || me.tool === 7) ? me.tool : 0));
+}
+
+// ---------------- main loop ----------------
+let lastT = performance.now(), fpsVal = 0, frameCount = 0, fpsTimer = performance.now(), lastRender = 0, hudT = 0, lobbyT = 0;
+
+function simulate(dt) {
+  if (!playing) {
+    lobbyT += dt;
+    const a = lobbyT * 0.1;
+    camera.position.set(Math.sin(a) * 13, 5.5, Math.cos(a) * 13);
+    camera.lookAt(0, 2.2, 0);
+    camera.updateMatrixWorld();
+    updateTrees();
+    updateChips(dt);
+    return;
+  }
+  if (paused) return;
+  applyMouse();
+  updatePlayer(dt);
+  updateCamera();
+  const pressPos = updateInteraction(dt);
+  updateCarry(dt, pressPos);
+  updateVisuals(dt);
+  updateOwnRig(dt);
+  updateRemotes(dt);
+  ePressed = false; mouse.lp = false; mouse.rp = false;
+  if (showCamT && nowS() > showCamT) { showCamT = 0; $('camLabel').classList.add('hidden'); }
+  hudT += dt;
+  if (hudT > 0.2) { hudT = 0; updateHud(); }
+}
+
+function render() {
+  if (settings.shaders && composer) composer.render(); else renderer.render(scene, camera);
+  frameCount++;
+  const t = performance.now();
+  if (t - fpsTimer > 500) {
+    fpsVal = Math.round(frameCount * 1000 / (t - fpsTimer));
+    frameCount = 0; fpsTimer = t;
+  }
+}
+function frame(ts) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, Math.max(0.001, (ts - lastT) / 1000));
+  lastT = ts;
+  simulate(dt);
+  let doRender = true;
+  if (!settings.vsync && settings.fps > 0) doRender = (ts - lastRender) >= (1000 / settings.fps) - 1.5;
+  if (doRender) { render(); lastRender = ts; }
+}
+
+// ---------------- startup ----------------
+window.__bs = {
+  me, bench, items, trees, remotes, settings, camera, scene, socket: () => socket,
+  selectTool, setCarry, clearCarry, tryRepair, cutSheet, applySettings,
+  dbg: {
+    keys, mouse, pressE() { ePressed = true; }, aimAt(x, y, z) { const dx = x - me.pos.x, dy = y - (me.pos.y + 1.45), dz = z - me.pos.z; me.yaw = Math.atan2(-dx, -dz); me.pitch = Math.atan2(dy, Math.hypot(dx, dz)); },
+    tick(dt) { simulate(dt); if (settings.shaders && composer) composer.render(); else renderer.render(scene, camera); }
+  },
+  openMenu, closeMenu
+};
+buildHotbar();
+uiBound();
+$('invText').style.whiteSpace = 'pre-line';
+applySettings(false);
+connect();
+startNetLoop();
+requestAnimationFrame((ts) => { lastT = ts; frame(ts); });
+</script>
+</body>
+</html>
