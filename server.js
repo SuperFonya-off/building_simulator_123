@@ -1,7 +1,20 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { Server } = require('socket.io');
+let Server;
+try {
+  ({ Server } = require('socket.io'));
+} catch (e) {
+  console.log('Модуль socket.io не найден — устанавливаю (npm install socket.io)…');
+  try {
+    require('child_process').execSync('npm install socket.io --no-audit --no-fund --loglevel=error', { stdio: 'inherit', cwd: __dirname });
+  } catch (e2) {
+    console.error('Не удалось установить socket.io автоматически:', e2.message);
+    console.error('На Render пропишите Build Command: npm install socket.io (и Start Command: node server.js).');
+    process.exit(1);
+  }
+  ({ Server } = require('socket.io'));
+}
 
 const PORT = process.env.PORT || 3000;
 const INDEX = path.join(__dirname, 'index.html');
